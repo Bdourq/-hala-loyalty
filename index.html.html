@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>بوابة ولاء شيبس هالة الفاخرة - إربد</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Tajawal', sans-serif; }
+  .hala-gold { background: linear-gradient(135deg, #D4A017 0%, #F5D547 100%); }
+  .hala-bg { background: #F5F1E8; }
+  .hala-text { color: #3E2723; }
+  .hala-brown { background: #6D4C41; }
+  .card-hover { transition: all 0.3s ease; }
+  .card-hover:active { transform: scale(0.97); }
+  .smooth-in { animation: fadeIn 0.4s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  .tier-glow { box-shadow: 0 0 20px rgba(212, 160, 23, 0.4); }
+</style>
+</head>
+<body class="hala-bg hala-text min-h-screen">
+
+<div id="app" class="max-w-md mx-auto"></div>
+
+<script>
+// ===== لوجو هالة الرسمي =====
+const HALA_LOGO = "https://www.halachips.com/wp-content/uploads/2022/03/logo-hala.png";
+
+// ===== صور المنتجات من موقع هالة - لو صورة ما زبطت غير الرابط =====
+const PRODUCTS = [
+  { id: 1, name: 'شيبس هالة بطاطا طبيعية', img: 'https://www.halachips.com/wp-content/uploads/2022/03/potato-chips.png' },
+  { id: 2, name: 'مقرمشات الذرة - رينجز', img: 'https://www.halachips.com/wp-content/uploads/2022/03/corn-rings.png' },
+  { id: 3, name: 'بوب كورن كراميل فاخر', img: 'https://www.halachips.com/wp-content/uploads/2022/03/popcorn-caramel.png' },
+  { id: 4, name: 'كرات البطاطا المقرمشة', img: 'https://www.halachips.com/wp-content/uploads/2022/03/potato-balls.png' },
+  { id: 5, name: 'مقرمشات الذرة بالجبنة', img: 'https://www.halachips.com/wp-content/uploads/2022/03/corn-cheese.png' },
+  { id: 6, name: 'شيبس هالة حار نار', img: 'https://www.halachips.com/wp-content/uploads/2022/03/chips-spicy.png' },
+  { id: 7, name: 'سناكس الذرة مشكل', img: 'https://www.halachips.com/wp-content/uploads/2022/03/corn-mix.png' },
+  { id: 8, name: 'مقرمشات البيتزا', img: 'https://www.halachips.com/wp-content/uploads/2022/03/pizza-snacks.png' }
+];
+
+// ===== رقم المندوب تبعك =====
+const MERCHANT_PHONE = "962775661660";
+
+const DB_KEY = 'hala_chips_db_v1';
+
+function getDB() {
+  return JSON.parse(localStorage.getItem(DB_KEY) || '{"customers":[]}');
+}
+
+function saveDB(db) {
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+}
+
+function calcPoints(amount) {
+  return Math.floor(amount / 100); // 1 نقطة لكل 100 دينار
+}
+
+function getTier(points) {
+  if (points >= 500) return { name: 'الذهبي', icon: '🥇', color: 'text-yellow-600', bg: 'bg-yellow-50' };
+  if (points >= 200) return { name: 'الفضي', icon: '🥈', color: 'text-gray-500', bg: 'bg-gray-50' };
+  return { name: 'البرونزي', icon: '🥉', color: 'text-orange-700', bg: 'bg-orange-50' };
+}
+
+function generateCustomerId() {
+  return 'cust_' + Math.random().toString(36).substr(2, 9);
+}
+
+function getNextReward(points) {
+  const rewards = [
+    { at: 100, text: 'خصم 5 دنانير على طلبيتك الجاية' },
+    { at: 200, text: 'كرتونة مشكل مجانية من هالة' },
+    { at: 500, text: 'ستاند عرض فاخر لمحلك' },
+    { at: 1000, text: 'رحلة عمرة مباركة' }
+  ];
+  const next = rewards.find(r => r.at > points);
+  if (!next) return 'وصلت أعلى مستوى! الك كل التقدير يا ذهبي 👑';
+  return `${next.text} عند ${next.at} نقطة - باقي ${next.at - points} نقطة`;
+}
+
+function render() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const customerId = urlParams.get('id');
+  const app = document.getElementById('app');
+  
+  if (customerId) {
+    renderCustomerPortal(app, customerId);
+  } else {
+    renderMerchantAdmin(app);
+  }
+}
+
+function renderMerchantAdmin(app) {
+  app.innerHTML = `
+    <div class="p-4 smooth-in">
+      <div class="hala-gold rounded-3xl p-6 mb-6 shadow-xl tier-glow">
+        <div class="flex items-center gap-3 mb-2">
+          <img src="${HALA_LOGO}" class="h-12 bg-white rounded-xl p-1">
+          <div>
+            <h1 class="text-2xl font-extrabold text-white">لوحة مندوب هالة</h1>
+            <p class="text-white/90 text-sm">إربد - بوابة الولاء B2B</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 shadow-lg mb-6">
+        <h2 class="text-xl font-bold mb-4 hala-text">إضافة عميل جديد</h2>
+        <input id="name" placeholder="اسم المحل" class="w-full border-2 border-amber-200 focus:border-amber-400 rounded-2xl p-4 mb-3 text-lg outline-none">
+        <input id="location" placeholder="الموقع - مثال: إربد الحي الشرقي" class="w-full border-2 border-amber-200 focus:border-amber-400 rounded-2xl p-4 mb-3 text-lg outline-none">
+        <input id="phone" placeholder="07xxxxxxxx" class="w-full border-2 border-amber-200 focus:border-amber-400 rounded-2xl p-4 mb-3 text-lg outline-none" type="tel">
+        <input id="invoice" placeholder="قيمة الفاتورة الافتتاحية بالدينار" class="w-full border-2 border-amber-200 focus:border-amber-400 rounded-2xl p-4 mb-4 text-lg outline-none" type="number">
+        <button onclick="addCustomer()" class="w-full hala-gold text-white font-bold py-5 rounded-2xl text-lg shadow-lg card-hover">
+          إضافة العميل + إرسال واتساب
+        </button>
+      </div>
+
+      <div class="bg-white rounded-3xl p-5 shadow-lg">
+        <h2 class="text-xl font-bold mb-3 hala-text">العملاء المسجلين</h2>
+        <div id="customerList"></div>
+      </div>
+    </div>
+  `;
+  renderCustomerList();
+}
+
+function renderCustomerList() {
+  const db = getDB();
+  const list = document.getElementById('customerList');
+  if (db.customers.length === 0) {
+    list.innerHTML = '<p class="text-gray-500 text-center py-6">ما في عملاء لسه. بلش ضيف أول عميل يا غالي</p>';
+    return;
+  }
+  list.innerHTML = db.customers.map(c => {
+    const tier = getTier(c.points);
+    return `
+      <div class="border-b border-amber-100 py-4 flex justify-between items-center">
+        <div>
+          <p class="font-bold text-lg">${c.name}</p>
+          <p class="text-sm text-gray-600">${c.points} نقطة - <span class="${tier.color} font-bold">${tier.icon} ${tier.name}</span></p>
+          <p class="text-xs text-gray-400">${c.location}</p>
+        </div>
+        <button onclick="sendWhatsApp('${c.id}')" class="bg-green-500 text-white px-4 py-3 rounded-xl text-sm font-bold card-hover">واتساب</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function addCustomer() {
+  const name = document.getElementById('name').value.trim();
+  const location = document.getElementById('location').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+  const invoice = parseFloat(document.getElementById('invoice').value) || 0;
+  
+  if (!name || !phone || !invoice) {
+    alert('عبي الحقول المطلوبة يا غالي: الاسم والرقم والفاتورة');
+    return;
+  }
+  
+  if (phone.length !== 10 || !phone.startsWith('07')) {
+    alert('رقم الهاتف لازم يكون 10 أرقام ويبدأ بـ 07');
+    return;
+  }
+  
+  const db = getDB();
+  const id = generateCustomerId();
+  const points = calcPoints(invoice);
+  const customer = { id, name, location, phone, invoice, points, basket: [], created: new Date().toISOString() };
+  
+  db.customers.push(customer);
+  saveDB(db);
+  sendWhatsApp(id);
+  
+  document.getElementById('name').value = '';
+  document.getElementById('location').value = '';
+  document.getElementById('phone').value = '';
+  document.getElementById('invoice').value = '';
+  renderCustomerList();
+}
+
+function sendWhatsApp(customerId) {
+  const db = getDB();
+  const c = db.customers.find(x => x.id === customerId);
+  const tier = getTier(c.points);
+  const baseUrl = window.location.origin + window.location.pathname;
+  const link = `${baseUrl}?id=${c.id}`;
+  const reward = getNextReward(c.points);
+  
+  const msg = `السلام عليكم ${c.name} 👋
+الله يطرحلك البركة برزقك يا غالي 🌾
+
+هاي بوابتك الخاصة من شيبس هالة الفاخرة - إربد:
+
+📊 *كشف حسابك الحالي*
+- قيمة آخر فاتورة: ${c.invoice} دينار أردني
+- رصيد نقاطك: ${c.points} نقطة  
+- تصنيفك الحالي: ${tier.icon} ${tier.name}
+
+🎁 *جائزتك القادمة*: 
+${reward}
+
+🔐 رابط بوابتك السرية:
+${link}
+
+أي نواقص عندك بالمحل؟ فوت عالرابط وضيفها بسلة النواقص، وحافلات التوزيع بتجهزلك ياها لباب محلك.
+
+بخدمتك دايماً، مندوبك من هالة 💛`;
+
+  window.open(`https://wa.me/962${c.phone.replace(/^0/, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function renderCustomerPortal(app, customerId) {
+  const db = getDB();
+  const c = db.customers.find(x => x.id === customerId);
+  
+  if (!c) {
+    app.innerHTML = '<div class="p-8 text-center"><h1 class="text-2xl font-bold">الرابط غير صحيح يا غالي</h1><p class="mt-2 text-gray-600">تواصل مع مندوب هالة</p></div>';
+    return;
+  }
+  
+  const tier = getTier(c.points);
+  const reward = getNextReward(c.points);
+  
+  app.innerHTML = `
+    <div class="smooth-in">
+      <div class="hala-gold p-6 text-white">
+        <div class="flex items-center gap-3 mb-3">
+          <img src="${HALA_LOGO}" class="h-10 bg-white rounded-lg p-1">
+          <p class="text-sm opacity-90">شيبس هالة الفاخرة</p>
+        </div>
+        <p class="text-sm opacity-90">أهلاً وسهلاً</p>
+        <h1 class="text-3xl font-extrabold mt-1">${c.name}</h1>
+        <div class="flex items-center gap-3 mt-3 ${tier.bg} ${tier.color} px-4 py-2 rounded-2xl w-fit">
+          <span class="text-4xl">${tier.icon}</span>
+          <span class="font-bold text-lg">عميل ${tier.name}</span>
+        </div>
+      </div>
+
+      <div class="p-4 -mt-6">
+        <div class="grid grid-cols-2 gap-4 mb-5">
+          <div class="bg-white rounded-3xl p-5 shadow-lg text-center tier-glow">
+            <p class="text-sm text-gray-500">رصيد النقاط</p>
+            <p class="text-4xl font-extrabold text-amber-600 mt-2">${c.points}</p>
+            <p class="text-xs mt-1 font-bold">نقطة</p>
+          </div>
+          <div class="bg-white rounded-3xl p-5 shadow-lg text-center">
+            <p class="text-sm text-gray-500">آخر فاتورة</p>
+            <p class="text-4xl font-extrabold text-amber-600 mt-2">${c.invoice}</p>
+            <p class="text-xs mt-1 font-bold">دينار أردني</p>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-r from-amber-50 to-yellow-50 border-2 border-amber-300 rounded-3xl p-5 mb-6 shadow-md">
+          <p class="font-extrabold text-amber-900 text-lg">🎁 جائزتك القادمة</p>
+          <p class="text-sm mt-2 text-amber-800 leading-relaxed">${reward}</p>
+        </div>
+
+        <h2 class="text-2xl font-extrabold mb-2 hala-text">كتالوج هالة الفاخر</h2>
+        <p class="text-sm text-gray-500 mb-4">اضغط على الصنف لإضافته لسلة النواقص - الأسعار سرية</p>
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          ${PRODUCTS.map(p => `
+            <div class="bg-white rounded-3xl shadow-lg overflow-hidden card-hover">
+              <img src="${p.img}" class="w-full h-32 object-cover bg-gray-100" onerror="this.src='https://via.placeholder.com/400x300/F5F1E8/D4A017?text=هالة'">
+              <div class="p-3">
+                <p class="font-bold text-sm leading-tight hala-text min-h-[40px]">${p.name}</p>
+                <button onclick="addToBasket(${p.id}, '${customerId}')" 
+                  class="w-full mt-3 hala-brown text-white py-3 rounded-xl text-sm font-bold card-hover">
+                  + إضافة للنواص
+                </button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="bg-white rounded-3xl p-5 shadow-lg sticky bottom-4">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-extrabold text-xl hala-text">سلة النواقص</h3>
+            <span class="hala-gold text-white px-3 py-1 rounded-full text-sm font-bold">${c.basket.length} صنف</span>
+          </div>
+          <div id="basketList" class="mb-4 max-h-32 overflow-y-auto">
+            ${c.basket.length === 0 ? '<p class="text-gray-400 text-sm text-center py-4">ما ضفت شي لسه</p>' : 
+              c.basket.map(id => {
+                const p = PRODUCTS.find(x => x.id === id);
+                return `<div class="flex justify-between items-center py-2 border-b border-gray-100">
+                  <p class="text-sm">• ${p.name}</p>
+                  <button onclick="removeFromBasket(${id}, '${customerId}')" class="text-red-500 text-xs font-bold">حذف</button>
+                </div>`;
+              }).join('')
+            }
+          </div>
+          <button onclick="sendBasket('${customerId}')" 
+            class="w-full bg-green-600 text-white font-extrabold py-4 rounded-2xl text-lg shadow-lg card-hover">
+            إرسال النواقص للمندوب واتساب
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function addToBasket(productId, customerId) {
+  const db = getDB();
+  const c = db.customers.find(x => x.id === customerId);
+  if (!c.basket.includes(productId)) {
+    c.basket.push(productId);
+    saveDB(db);
+    renderCustomerPortal(document.getElementById('app'), customerId);
+  }
+}
+
+function removeFromBasket(productId, customerId) {
+  const db = getDB();
+  const c = db.customers.find(x => x.id === customerId);
+  c.basket = c.basket.filter(id => id !== productId);
+  saveDB(db);
+  renderCustomerPortal(document.getElementById('app'), customerId);
+}
+
+function sendBasket(customerId) {
+  const db = getDB();
+  const c = db.customers.find(x => x.id === customerId);
+  if (c.basket.length === 0) {
+    alert('ضيف أصناف أول يا غالي');
+    return;
+  }
+  
+  const items = c.basket.map(id => PRODUCTS.find(p => p.id === id).name).join('\n- ');
+  const msg = `مرحبا مندوب هالة 👋
+من محلات: ${c.name}
+الموقع: ${c.location}
+
+بدي النواقص هاي توصلني:
+
+- ${items}
+
+الله يعطيك العافية`;
+  
+  window.open(`https://wa.me/${MERCHANT_PHONE}?text=${encodeURIComponent(msg)}`, '_blank');
+  c.basket = [];
+  saveDB(db);
+  renderCustomerPortal(document.getElementById('app'), customerId);
+}
+
+render();
+</script>
+</body>
+</html>
